@@ -645,9 +645,20 @@ def stock_brief(q: str = "", force: bool = False, redo: bool = False):
     name = nm if sure else tk
 
     if days and not force:
-        return {"status": "ready", "ticker": tk, "name": name,
-                "query": q, "cached": True,
-                "precomputed": tk in TK.PRECOMPUTED, "days": days}
+        out = {"status": "ready", "ticker": tk, "name": name,
+               "query": q, "cached": True,
+               "precomputed": tk in TK.PRECOMPUTED, "days": days}
+        # 미리 분석하지 않는 종목은 누가 처음 검색한 날 한 번 만들어진다.
+        # 날짜를 안 보고 돌려주면 그 하루치가 몇 주째 '최신' 으로 뜬다
+        # (2026-12-03 코스피: 11-06 분석이 한 달 가까이 최신이었다).
+        # 오늘 거래일보다 오래됐으면 화면이 새로 만들 수 있게 알린다.
+        if tk not in TK.PRECOMPUTED:
+            qt = stockquote.quote(tk)
+            latest = (qt or {}).get("trade_date")
+            if latest and days[0]["date"] < latest:
+                out["stale"] = True
+                out["latest"] = latest
+        return out
 
     quote = stockquote.quote(tk)
     if not quote:

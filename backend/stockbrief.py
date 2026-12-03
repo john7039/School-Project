@@ -114,6 +114,10 @@ def _prompt(name, ticker, date, close, change, volume, titles, vol_note=None,
     cur = (currency or "USD").upper()
     unit = {"USD": "달러", "KRW": "원"}.get(cur, cur)
     where = "한국 상장" if cur == "KRW" else "미국 상장"
+    # 지수(^KS11 등)는 통화가 아니다. 야후는 코스피 currency 를 KRW 로 줘서
+    # 그대로 두면 "코스피는 4,932원으로 마감" 이 된다 (2026-11-06 실제로 그랬다).
+    if ticker.startswith("^"):
+        unit, where = "포인트", "주가지수(회사가 아니다)"
     shown = f"{close:,}" if isinstance(close, (int, float)) else close
     return f"""{name}({ticker})의 {date} 주식 상황이다. {where} 종목이고 금액 단위는 {unit}다.
 종가 {shown}{unit}, {chg_txt}, {vol_txt}. (추정 흐름: {_flow(change)})
@@ -153,6 +157,15 @@ def fix_currency(text):
     def rep(m):
         p = m.group(2) or ""
         return m.group(1) + "달러" + _PARTICLE.get(p, p)
+    fixed, n = _WON.subn(rep, text or "")
+    return fixed, n > 0
+
+
+def fix_index_unit(text):
+    """'4,932원으로' → '4,932포인트로'. 지수 브리핑에만 쓴다."""
+    def rep(m):
+        p = m.group(2) or ""
+        return m.group(1) + "포인트" + _PARTICLE.get(p, p)
     fixed, n = _WON.subn(rep, text or "")
     return fixed, n > 0
 
@@ -222,7 +235,12 @@ def build(ticker, name, quote, redo=False):
         conn.close()
         raise ValueError("ai_summary 가 비었다")
 
-    if currency.upper() == "USD":
+    if ticker.startswith("^"):
+        # 프롬프트에 '포인트' 라고 적어도 흘릴 수 있다 — 달러와 같은 그물.
+        summary, changed = fix_index_unit(summary)
+        if changed:
+            print(f"  {ticker}: 지수를 '원' 으로 쓴 것을 '포인트' 로 고쳤다")
+    elif currency.upper() == "USD":
         summary, changed = fix_currency(summary)
         if changed:
             print(f"  {ticker}: 금액을 '원' 으로 쓴 것을 '달러' 로 고쳤다")

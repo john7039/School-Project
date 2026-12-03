@@ -746,13 +746,22 @@ function StocksTab() {
             )}
 
             {brief?.status === 'ready' && <>
-              {!brief.precomputed && days.length === 1 && (
+              {brief.stale && (
+                <div className="segbox">
+                  <p className="segnote">
+                    아래는 <b>{days[0]?.date}</b> 분석이에요. 오늘({brief.latest}) 분석은 아직 없습니다.
+                    만드는 데 <b>5초에서 2분쯤</b> 걸립니다.
+                  </p>
+                  <button className="search-btn" onClick={make}>오늘 분석 만들기</button>
+                </div>
+              )}
+              {!brief.precomputed && !brief.stale && days.length === 1 && (
                 <p className="segnote dim">이 종목은 오늘 하루만 있어요. 위 버튼의 종목들은 날짜별로 쌓입니다.</p>
               )}
               <div className="scroll">
                 {days.map((x, i) => (
                   <button className={`day${i === 0 ? ' today' : ''}`} key={x.date} onClick={() => setSel(x)}>
-                    <div className="day-top">{i === 0 && <span className="badge">최신</span>}<span>{x.date} ({dowOf(x.date)})</span></div>
+                    <div className="day-top">{i === 0 && <span className="badge">{brief.stale ? '지난 분석' : '최신'}</span>}<span>{x.date} ({dowOf(x.date)})</span></div>
                     <div className="day-metrics">
                       <div className="metric"><span className="k">종가</span><span className="v">{money(x.close, found?.quote)} {chgHtml(x.change_pct)}</span></div>
                       <div className="metric"><span className="k">거래량</span><span className="v">{fmtVol(x.volume)}</span></div>
